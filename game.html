@@ -2,106 +2,188 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#131823">
-<title>綠燈快手</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#090b12">
+<title>熄燈起跑 · GRID ZERO</title>
 <style>
-:root{color-scheme:dark;font:18px/1.5 system-ui,sans-serif;background:#131823;color:#f4f6fa}
+:root{color-scheme:dark;font:16px/1.45 system-ui,sans-serif;background:#090b12;color:#f6f5f2;--accent:#ffca68;--muted:#adb4c6}
 *{box-sizing:border-box}
-body{margin:0;padding:24px;min-height:100vh;min-height:100svh;display:grid;place-items:center}
-main{width:min(100%,580px)}
-header{margin-bottom:22px}
-.kicker{color:#96ebba;font:700 .8rem/1.4 system-ui;letter-spacing:.18em}
-h1{font-size:clamp(2.1rem,8vw,3.5rem);line-height:1.1;margin:.25em 0}
-p{margin:.4em 0;color:#c3cbd8}
-#signal{width:100%;min-height:215px;min-height:clamp(215px,40svh,360px);padding:20px;display:grid;place-content:center;gap:8px;border:2px solid transparent;border-radius:24px;background:#26354e;color:#fff;cursor:pointer;text-align:center;font:inherit;touch-action:manipulation;user-select:none;-webkit-tap-highlight-color:transparent}
-#signal:focus-visible{outline:3px solid #e4ff9f;outline-offset:4px}
-#signal[data-state=waiting]{background:#832c3a}
-#signal[data-state=ready]{background:#a1ffbf;color:#092517}
-#signal[data-state=early]{background:#674317}
-#signal strong{font-size:clamp(1.7rem,7vw,2.7rem);line-height:1.2}
-#signal span{font-size:.9rem}
-footer{min-height:56px;margin-top:16px}
-#status{color:#e0eaf7}
-#stats{margin:14px 0;display:grid;grid-template-columns:1fr 1fr;gap:10px}
-#stats[hidden]{display:none}
-#stats div{background:#202b3d;border-radius:14px;padding:12px 15px}
-dt{font-size:.85rem;color:#c3cbd8}dd{margin:0;font-size:1.35rem;font-weight:750}
+body{margin:0;background:radial-gradient(ellipse at 40% 0,#28212d,transparent 52%)}
+main{width:min(100%,780px);margin:auto;padding:clamp(12px,3.5vw,30px)}
+header{display:flex;align-items:flex-end;justify-content:space-between;gap:8px;margin-bottom:14px}
+small,.micro{color:var(--muted);letter-spacing:.1em;font-weight:750;font-size:.75rem}
+h1{margin:0;font-size:clamp(2rem,6vw,3.5rem);line-height:1.12;letter-spacing:-.04em}
+.brand{color:var(--accent);font-weight:900;letter-spacing:.15em}
+.pb{border:1px solid #635448;padding:7px 10px;border-radius:10px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.pb b{display:block;color:var(--accent)}
+.tabs{display:flex;gap:8px;margin-bottom:9px}
+button{font:inherit;cursor:pointer;touch-action:manipulation}
+.tabs button{flex:1;border:1px solid #43485a;background:#1c202d;color:#f5f4f2;border-radius:9px;min-height:44px;font-size:.88rem}
+.tabs [aria-pressed=true]{border-color:var(--accent);color:var(--accent);font-weight:800}
+button:focus-visible{outline:3px solid #63f3cb;outline-offset:3px}
+#track{position:relative;isolation:isolate;display:grid;place-items:center;width:100%;padding:0;overflow:hidden;aspect-ratio:16/9;min-height:210px;border:1px solid #515669;border-radius:17px;background:#161722;color:white;user-select:none;-webkit-tap-highlight-color:transparent}
+#track>svg{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.hud{position:absolute;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;color:white;font-size:.75rem;letter-spacing:.08em;font-weight:850;text-shadow:0 1px 4px #000}
+.rig{position:absolute;top:22%;display:flex;gap:clamp(5px,1.5vw,12px);background:#101119;border:1px solid #54545d;padding:7px 11px;border-radius:9px}
+.lamp{display:block;width:clamp(22px,6vw,48px);aspect-ratio:1;background:#282832;border:2px solid #45454c;border-radius:50%;box-shadow:inset 0 0 7px #101014}
+.lamp.on{background:#ff2b45;border-color:#ff7c8a;box-shadow:0 0 14px #ff314f95,inset 0 0 8px #fb90a2}
+#cue{position:absolute;bottom:8%;background:#11131ded;border:1px solid #555a6a;border-radius:9px;padding:7px 15px;min-width:56%;font-weight:900;font-size:clamp(1rem,4vw,1.55rem)}
+#track[data-state=go] #cue{opacity:0}
+#track[data-state=go]{cursor:crosshair}
+#track[data-state=jump] #cue{color:#ff9ba7}
+#track[data-state=result] #cue{color:var(--accent)}
+#track[data-state=result]:not(.fault) .road{animation:launch 380ms ease-out}
+@keyframes launch{to{transform:scale(1.1);opacity:.72}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+#status{margin:10px 0 4px;min-height:1.5em;font-weight:800}
+p{margin:4px 0;color:var(--muted);font-size:.9rem}
+#report{margin-top:14px}
+#cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.card{padding:8px;background:#1b1e2a;border:1px solid #363a4d;border-radius:9px}
+.card b{display:block;color:var(--accent);font-size:clamp(.96rem,3.8vw,1.4rem);font-variant-numeric:tabular-nums}
+ol{list-style:none;padding:0;margin:9px 0 0}
+li{display:flex;justify-content:space-between;gap:5px;padding:5px 3px;border-bottom:1px solid #252836;font-size:.86rem}
+#foot{margin-top:15px;font-size:.72rem}
 </style>
 </head>
 <body>
 <main>
-<header><div class="kicker">反應挑戰</div><h1>綠燈快手</h1><p id="intro"></p></header>
-<button id="signal" type="button" aria-describedby="intro"><strong id="label"></strong><span id="hint"></span></button>
-<dl id="stats" hidden><div><dt>最快</dt><dd id="best"></dd></div><div><dt>平均</dt><dd id="mean"></dd></div></dl>
-<footer><p id="status" role="status" aria-atomic="true"></p></footer>
+<header><div><small class="brand">GRID ZERO / START SIM</small><h1>熄燈起跑</h1></div><div class="pb"><small>本機最佳</small><b id="pb">—</b></div></header>
+<div class="tabs" role="group" aria-label="遊戲模式"><button type="button" id="practice" aria-pressed="true">自由練習</button><button type="button" id="gp" aria-pressed="false">五站挑戰</button></div>
+<button type="button" id="track" aria-describedby="rules">
+<svg aria-hidden="true" viewBox="0 0 800 450" preserveAspectRatio="xMidYMid slice">
+<defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#1c223f"/><stop offset="1" stop-color="#bd655b"/></linearGradient>
+<linearGradient id="asphalt" x2="0" y2="1"><stop stop-color="#424155"/><stop offset="1" stop-color="#121622"/></linearGradient>
+<linearGradient id="shell" x2="0" y2="1"><stop stop-color="#d18941"/><stop offset=".45" stop-color="#774225"/><stop offset="1" stop-color="#1b1522"/></linearGradient>
+</defs>
+<path fill="url(#sky)" d="M0 0H800V450H0z"/>
+<circle cx="602" cy="146" r="70" fill="#ffb981" opacity=".7"/>
+<path fill="#342b49" d="M0 204l121-76 58 40 37-18 88 54 62-36 40 29 60-37 75 49 160-66 99 44v87H0z"/>
+<path fill="#211f31" d="M0 223l153-30 111 24 134-14 133 17 126-32 143 35v227H0z"/>
+<g class="road">
+<path fill="url(#asphalt)" d="M351 213h98L750 450H50z"/>
+<path fill="none" stroke="#e5cfc0" stroke-width="3" d="M351 213 50 450m399-237 301 237"/>
+<path fill="none" stroke="#ed9260" stroke-width="5" stroke-dasharray="13 10" d="M338 214 28 450m434-236 310 236"/>
+<path fill="none" stroke="#eeece0" stroke-opacity=".8" stroke-width="3" d="M360 259h80m-122 31h164m-214 42h264m-342 65h420"/>
+<path d="M389 228h22v26h-22zM385 248h30v5h-30z" fill="#0e1218"/>
+<path d="M386 249h5m18 0h5" stroke="#ee7d66" stroke-width="2"/>
+</g>
+<path fill="none" stroke="#0a0b11" stroke-width="13" d="M302 211V103h196v108"/>
+<path fill="url(#shell)" stroke="#f2a363" stroke-width="2" d="m0 363 192 18 108 38h200l108-38 192-18v87H0z"/>
+<path fill="#0e111b" stroke="#566176" stroke-width="7" d="M-15 417q159-54 270 33h290q111-87 270-33v48H-15z"/>
+<path fill="none" stroke="#100f18" stroke-width="19" d="M383 450V277l-37-79m71 252V277l37-79"/>
+<path fill="#10151c" stroke="#4b5868" stroke-width="3" d="M352 423h96l-8 27h-80z"/>
+<path fill="none" stroke="#ffca68" stroke-width="3" d="M367 432h26m8 0h8m6 0h17"/>
+</svg>
+<span class="hud"><span id="stage"></span><span id="meter"></span></span>
+<span class="rig" aria-hidden="true"><i class="lamp"></i><i class="lamp"></i><i class="lamp"></i><i class="lamp"></i><i class="lamp"></i></span>
+<span id="cue"></span>
+</button>
+<div id="status" role="status" aria-live="polite"></div>
+<p id="rules"></p>
+<section id="report" aria-label="成績報告" hidden>
+<div id="cards"><div class="card"><small id="label1"></small><b id="value1"></b></div><div class="card"><small>合法最快</small><b id="fast"></b></div><div class="card"><small>合法平均</small><b id="mean"></b></div></div>
+<ol id="history"></ol>
+</section>
+<p id="foot">手機點賽道畫面；電腦也可按空白鍵。獨立作品，非官方授權遊戲。</p>
 </main>
 <script>
 'use strict';
-const config = {
-  rounds: 5, minDelay: 1100, maxDelay: 3600,
-  copy: {
-    idle: ['開始', '點一下開始第一回合'],
-    waiting: ['等一下…', '變綠之前先別點'],
-    ready: ['現在點！', ''],
-    early: ['太早了！', '點一下重試這次'],
-    between: ['下一次', '準備好就點'],
-    done: ['再玩一次', '重開一輪挑戰']
-  }
+const config={
+  first:350, interval:520, timeout:2500, penalty:3000, minValid:100,
+  stages:[
+    {name:'日落直線', min:650,max:1600, color:'#c06b57'},
+    {name:'港灣街道', min:700,max:2000, color:'#477b9a'},
+    {name:'高原高速', min:550,max:2500, color:'#97784d'},
+    {name:'雨夜碼頭', min:700,max:3000, color:'#4b527e'},
+    {name:'霓虹終站', min:550,max:3400, color:'#a64c8d'}
+  ]
 };
-const byId = (id) => document.getElementById(id);
-const signal = byId('signal'), status = byId('status'), stats = byId('stats');
-byId('intro').textContent = '等畫面變綠就點！完成 ' + config.rounds + ' 次，看看你有多快。';
-let state, time, timer, frame, times = [], last = '';
-function show(next, note) {
-  state = next;
-  signal.dataset.state = next;
-  [byId('label').textContent, byId('hint').textContent] = config.copy[next];
-  status.textContent = note;
+const $=id=>document.getElementById(id), track=$('track'), lamps=[...document.querySelectorAll('.lamp')];
+const storageKey='grid-zero-v2-bests';
+let best={};
+try{const saved=JSON.parse(localStorage.getItem(storageKey)||'{}'); for(const k of ['practice','gp']) if(Number.isFinite(saved?.[k])&&saved[k]>0)best[k]=saved[k];}catch{}
+let mode='practice', state='idle', records=[], timer=0, frame=0, token=0, start=0;
+const ms=n=>n+' ms', course=()=>config.stages[mode==='gp'?Math.min(records.length,4):0];
+function clear(){++token;clearTimeout(timer);cancelAnimationFrame(frame);}
+function bulbs(n){lamps.forEach((l,i)=>l.classList.toggle('on',i<n));}
+function show(s,cue,note){
+  state=s;track.dataset.state=s;$('cue').textContent=cue;track.setAttribute('aria-label',cue);
+  $('status').textContent=note;$('stage').textContent=course().name;
+  $('meter').textContent=mode==='gp'?'站別 '+Math.min(records.length+1,5)+' / 5':'自由練習';
 }
-const count = () => '已完成 ' + times.length + '／' + config.rounds + ' 次';
-function reset() {
-  times = []; last = ''; stats.hidden = true;
-  show('idle', count());
+function updateBest(k,v){
+  if(k&&(!best[k]||v<best[k])){best[k]=v;try{localStorage.setItem(storageKey,JSON.stringify(best));}catch{}}
+  $('pb').textContent=best[mode]?(mode==='gp'?best[mode]+' 分':ms(best[mode])):'—';
 }
-function wait() {
-  show('waiting', count());
-  timer = setTimeout(() => {
-    frame = requestAnimationFrame(() => {
-      show('ready', '現在點！');
-      time = performance.now();
-    });
-  }, config.minDelay + Math.random() * (config.maxDelay - config.minDelay));
+function reset(next){
+  clear();mode=next;records=[];bulbs(0);track.classList.remove('fault');
+  $('report').hidden=true;
+  $('practice').setAttribute('aria-pressed',String(mode==='practice'));
+  $('gp').setAttribute('aria-pressed',String(mode==='gp'));
+  $('rules').textContent= mode==='practice'?'五盞紅燈依序亮起，等全部熄滅才起跑。低於 100 ms 視為預判。':'每站一次；低於 100 ms 視為預判。違規或未起跑記 '+config.penalty+' 分，五站加總越低越好。';
+  updateBest();show('idle',mode==='gp'?'開始五站挑戰':'進入起跑格','準備好就點賽道畫面');
 }
-signal.addEventListener('click', () => {
-  if (state === 'done') { reset(); return; }
-  if (state === 'idle' || state === 'between' || state === 'early') { wait(); return; }
-  if (state === 'waiting') {
-    clearTimeout(timer);
-    cancelAnimationFrame(frame);
-    show('early', count() + '・搶按不計分');
-    return;
+function arm(){
+  clear();bulbs(0);track.classList.remove('fault');
+  const own=token, c=course();
+  track.querySelector('#sky stop:last-child').setAttribute('stop-color',c.color);
+  show('armed','等紅燈全熄','起跑程序開始');
+  const step=n=>{
+    if(own!==token)return;
+    bulbs(n);
+    timer=setTimeout(n<5?()=>step(n+1):()=>{frame=requestAnimationFrame(()=>{
+      if(own!==token)return;
+      bulbs(0);start=performance.now();show('go','起跑','紅燈已熄');
+      timer=setTimeout(()=>finish('miss'),config.timeout);
+    });},n<5?config.interval:c.min+Math.random()*(c.max-c.min));
+  };
+  timer=setTimeout(()=>step(1),config.first);
+}
+function finish(kind,n=0){
+  clear();bulbs(0);track.classList.toggle('fault',kind!=='ok');
+  const note=kind==='ok'?'反應：'+ms(n):kind==='jump'?'搶跑：紅燈未熄或低於 100 ms':'未起跑：超過 2.5 秒';
+  if(mode==='practice'&&kind!=='ok'){show(kind==='jump'?'jump':'result','重試起跑',note);return;}
+  records.push({name:course().name,kind,n,score:kind==='ok'?n:config.penalty});
+  if(mode==='practice'){updateBest('practice',n);summarize();show('done','再練一次',note);return;}
+  if(records.length===5){
+    const total=records.reduce((a,r)=>a+r.score,0);updateBest('gp',total);
+    summarize(total);show('done','再跑一季',note+'｜挑戰完成');return;
   }
-  if (state !== 'ready') return;
-  const ms = Math.round(performance.now() - time);
-  times.push(ms);
-  last = count() + '・這次 ' + ms + ' 毫秒';
-  if (times.length < config.rounds) { show('between', last); return; }
-  const best = Math.min(...times);
-  const mean = Math.round(times.reduce((sum, n) => sum + n, 0) / times.length);
-  byId('best').textContent = best + ' 毫秒';
-  byId('mean').textContent = mean + ' 毫秒';
-  stats.hidden = false;
-  show('done', last + '；最快 ' + best + '，平均 ' + mean + ' 毫秒');
+  summarize();show('result','進入下一站',note+(kind==='ok'?'':'｜本場 '+config.penalty+' 分'));
+}
+function summarize(total){
+  const valid=records.filter(r=>r.kind==='ok').map(r=>r.n);
+  $('report').hidden=false;
+  $('label1').textContent=mode==='gp'?(total===undefined?'目前積分':'五站積分'):'最新起跑';
+  $('value1').textContent=mode==='gp'?(total??records.reduce((a,r)=>a+r.score,0))+' 分':ms(valid.at(-1));
+  $('fast').textContent=valid.length?ms(Math.min(...valid)):'—';
+  $('mean').textContent=valid.length?ms(Math.round(valid.reduce((a,b)=>a+b,0)/valid.length)):'—';
+  $('history').replaceChildren(...(mode==='gp'?records:[]).map(r=>{
+    const row=document.createElement('li'), a=document.createElement('span'), b=document.createElement('b');
+    a.textContent=r.name;b.textContent=r.kind==='ok'?ms(r.n):((r.kind==='jump'?'搶跑':'未起跑')+' · '+r.score+' 分');row.append(a,b);return row;
+  }));
+}
+function act(){
+  if(state==='armed'){finish('jump');return;}
+  if(state==='go'){const n=Math.round(performance.now()-start);finish(n<config.minValid?'jump':n>=config.timeout?'miss':'ok',n);return;}
+  if(state==='done')reset(mode);
+  arm();
+}
+track.addEventListener('click',act);
+document.addEventListener('keydown',e=>{
+  if(e.code!=='Space'||e.target.closest('.tabs'))return;
+  e.preventDefault();if(!e.repeat)act();
 });
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden && (state === 'waiting' || state === 'ready')) {
-    clearTimeout(timer);
-    cancelAnimationFrame(frame);
-    show(times.length ? 'between' : 'idle', count() + '・切換頁面，本次不計分');
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden&&(state==='armed'||state==='go')){
+    clear();bulbs(0);show('result','重新就位','已離開畫面，本次不計');
   }
 });
-reset();
+$('practice').onclick=()=>{if(mode!=='practice')reset('practice');};
+$('gp').onclick=()=>{if(mode!=='gp')reset('gp');};
+reset(mode);
 </script>
 </body>
 </html>
