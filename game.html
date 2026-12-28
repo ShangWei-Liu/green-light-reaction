@@ -56,12 +56,26 @@ li{display:flex;justify-content:space-between;gap:5px;padding:5px 3px;border-bot
 #career-tip{font-size:.8rem}
 #track[data-state=rolling] .road{animation:launch .9s ease-in both}
 #track[data-state=rolling] #cue{color:#ffda91}
+.tabs{flex-wrap:wrap}
+.tabs button{flex:1 1 21%;white-space:nowrap;padding:4px}
+#sector{margin-top:9px;padding:10px;background:#161a26;border:1px solid #363a4d;border-radius:12px}
+#drive-keys,#telemetry{display:flex;gap:6px;align-items:center}
+#drive-keys button{flex:1;min-width:0;min-height:49px;border:1px solid #696b7c;background:#252b3b;color:#fff;border-radius:8px;font-weight:800}
+#drive-keys button:disabled{opacity:.48}
+#drive-keys button[data-on=true]{background:#ffca68;color:#15131a}
+#telemetry{justify-content:space-between;flex-wrap:wrap;margin-bottom:4px;font-weight:800;font-variant-numeric:tabular-nums}
+#line{height:29px;position:relative;margin:5px 5px 8px;background:#252a38;border-radius:7px}
+#brake-zone{position:absolute;left:70.2%;right:0;top:0;bottom:0;background:#714517;border-radius:0 7px 7px 0}
+#car-dot,#ghost-dot{position:absolute;transform:translateX(-50%);width:10px;height:10px;border-radius:3px}
+#car-dot{top:5px;background:#ffce72}#ghost-dot{bottom:5px;background:#78e7df}
+#sector-splits{color:#e3e6f0}
+#track[data-state=drive] #cue{background:#11131d;bottom:10%;min-width:60%}
 </style>
 </head>
 <body>
 <main>
 <header><div><small class="brand">GRID ZERO / START SIM</small><h1>熄燈起跑</h1></div><div class="pb"><small>本機最佳</small><b id="pb">—</b></div></header>
-<div class="tabs" role="group" aria-label="遊戲模式"><button type="button" id="practice" aria-pressed="true">自由練習</button><button type="button" id="gp" aria-pressed="false">五站挑戰</button><button type="button" id="career" aria-pressed="false">車手生涯</button></div>
+<div class="tabs" role="group" aria-label="遊戲模式"><button type="button" id="practice" aria-pressed="true">自由練習</button><button type="button" id="gp" aria-pressed="false">五站挑戰</button><button type="button" id="career" aria-pressed="false">車手生涯</button><button type="button" id="sprint" aria-pressed="false">第一彎</button></div>
 <section id="garage" aria-label="起跑控制" hidden>
 <div id="career-head"><label for="courses">生涯賽道</label><select id="courses"></select></div>
 <p id="career-tip"></p>
@@ -100,6 +114,13 @@ li{display:flex;justify-content:space-between;gap:5px;padding:5px 3px;border-bot
 <span class="rig" aria-hidden="true"><i class="lamp"></i><i class="lamp"></i><i class="lamp"></i><i class="lamp"></i><i class="lamp"></i></span>
 <span id="cue"></span>
 </button>
+<section id="sector" aria-label="第一彎賽段操作" hidden>
+<div id="telemetry"><span id="speed">0 km/h</span><span id="gear">1 檔</span><span id="distance">距彎 235 m</span></div>
+<div id="line" aria-hidden="true"><i id="brake-zone"></i><i id="car-dot"></i><i id="ghost-dot" hidden></i></div>
+<div id="drive-keys"><button id="s-launch" type="button">進入起跑格</button><button id="s-shift" type="button">升檔 ↑</button><button id="s-brake" type="button" data-on="false">煞車 B</button></div>
+<p>黃：你　青：幽靈車　橘區：煞車區</p>
+<ol id="sector-splits" aria-label="分段比較"></ol>
+</section>
 <div id="status" role="status" aria-live="polite"></div>
 <p id="rules"></p>
 <section id="report" aria-label="成績報告" hidden>
@@ -137,25 +158,27 @@ try{
   const saved=JSON.parse(localStorage.getItem(careerKey)||'{}');
   careerStages.forEach((_,i)=>{if(Number.isFinite(saved?.[i])&&saved[i]>0)careerBest[i]=saved[i];});
 }catch{}
-const ms=n=>n+' ms', course=()=>mode==='career'?careerStages[careerIndex]:config.stages[mode==='gp'?Math.min(records.length,4):0];
+const ms=n=>n+' ms', course=()=>mode==='sprint'?sectorCourse:mode==='career'?careerStages[careerIndex]:config.stages[mode==='gp'?Math.min(records.length,4):0];
 function clear(){++token;clearTimeout(timer);cancelAnimationFrame(frame);}
 function bulbs(n){lamps.forEach((l,i)=>l.classList.toggle('on',i<n));}
 function show(s,cue,note){
   state=s;track.dataset.state=s;$('cue').textContent=cue;track.setAttribute('aria-label',cue);
   $('status').textContent=note;$('stage').textContent=course().name;
-  $('meter').textContent=mode==='career'?course().surface+' · '+(careerIndex+1)+' / '+careerStages.length:mode==='gp'?'站別 '+Math.min(records.length+1,5)+' / 5':'自由練習';
+  $('meter').textContent=mode==='sprint'?'235 M · T01':mode==='career'?course().surface+' · '+(careerIndex+1)+' / '+careerStages.length:mode==='gp'?'站別 '+Math.min(records.length+1,5)+' / 5':'自由練習';
 }
 function updateBest(k,v){
   if(k&&(!best[k]||v<best[k])){best[k]=v;try{localStorage.setItem(storageKey,JSON.stringify(best));}catch{}}
   $('pb').textContent=best[mode]?(mode==='gp'?best[mode]+' 分':ms(best[mode])):'—';
 }
 function reset(next){
-  clear();++launchRun;cancelAnimationFrame(launchFrame);mode=next;records=[];bulbs(0);track.classList.remove('fault');
-  $('report').hidden=true;$('garage').hidden=mode!=='career';
+  clear();++launchRun;cancelAnimationFrame(launchFrame);stopSector();mode=next;records=[];bulbs(0);track.classList.remove('fault');
+  $('report').hidden=true;$('garage').hidden=mode!=='career';$('sector').hidden=mode!=='sprint';
+  $('sprint').setAttribute('aria-pressed',String(mode==='sprint'));
   $('career').setAttribute('aria-pressed',String(mode==='career'));
   $('practice').setAttribute('aria-pressed',String(mode==='practice'));
   $('gp').setAttribute('aria-pressed',String(mode==='gp'));
   $('rules').textContent= mode==='practice'?'五盞紅燈依序亮起，等全部熄滅才起跑。低於 100 ms 視為預判。':'每站一次；低於 100 ms 視為預判。違規或未起跑記 '+config.penalty+' 分，五站加總越低越好。';
+  if(mode==='sprint'){setupSector();return;}
   if(mode==='career'){setupCareer();return;}
   updateBest();show('idle',mode==='gp'?'開始五站挑戰':'進入起跑格','準備好就點賽道畫面');
 }
@@ -170,7 +193,7 @@ function arm(){
     timer=setTimeout(n<5?()=>step(n+1):()=>{frame=requestAnimationFrame(()=>{
       if(own!==token)return;
       bulbs(0);start=performance.now();show('go','起跑','紅燈已熄');
-      timer=setTimeout(()=>mode==='career'?careerFail('未放開離合器，請重試'):finish('miss'),config.timeout);
+      timer=setTimeout(()=>mode==='sprint'?sectorFail('未起跑：超過 2.5 秒'):mode==='career'?careerFail('未放開離合器，請重試'):finish('miss'),config.timeout);
     });},n<5?config.interval:c.min+Math.random()*(c.max-c.min));
   };
   timer=setTimeout(()=>step(1),config.first);
@@ -200,6 +223,7 @@ function summarize(total){
   }));
 }
 function act(){
+  if(mode==='sprint'){sectorAct();return;}
   if(mode==='career'){careerAct();return;}
   if(state==='armed'){finish('jump');return;}
   if(state==='go'){const n=Math.round(performance.now()-start);finish(n<config.minValid?'jump':n>=config.timeout?'miss':'ok',n);return;}
@@ -208,10 +232,14 @@ function act(){
 }
 track.addEventListener('click',act);
 document.addEventListener('keydown',e=>{
-  if(e.code!=='Space'||e.target.closest('.tabs,#garage'))return;
+  if(mode==='sprint'&&['ArrowUp','KeyB'].includes(e.code)&&!e.altKey&&!e.ctrlKey&&!e.metaKey){
+    if(state==='drive'){e.preventDefault();if(!e.repeat)(e.code==='ArrowUp'?shiftSector:brakeSector)();}return;
+  }
+  if(e.code!=='Space'||e.target.closest('.tabs,#garage,#sector'))return;
   e.preventDefault();if(!e.repeat)act();
 });
 document.addEventListener('visibilitychange',()=>{
+  if(document.hidden&&mode==='sprint'&&['armed','go','drive'].includes(state)){sectorFail('離開畫面，本次不計');return;}
   if(document.hidden&&mode==='career'&&['armed','go','rolling'].includes(state)){careerFail('離開畫面，本次不計');return;}
   if(document.hidden&&(state==='armed'||state==='go')){
     clear();bulbs(0);show('result','重新就位','已離開畫面，本次不計');
@@ -309,7 +337,139 @@ $('pedal').onclick=careerAct;
 $('courses').onchange=()=>{
   const i=Number($('courses').value);if(careerStages[i]&&unlocked(i)){careerIndex=i;reset('career');}
 };
-reset(mode);
+const sectorCourse={name:'日落直線・第一彎',color:'#c06b57',min:650,max:1950};
+const sectorKey='grid-zero-sector-235-v1', length=235, brakeLine=165, entryCap=100, caps=[0,23,35,48];
+const splitNames=['熄燈反應','起跑至 90 km/h','90 km/h 至煞車區','煞車區至第一彎'];
+let ghost=null, driveState=null, sectorFrame=0, sectorRun=0;
+const loadGhost=()=>{
+  try{
+    const g=JSON.parse(localStorage.getItem(sectorKey)||'null');
+    if(g&&g.total>0&&g.total<=28&&Array.isArray(g.splits)&&g.splits.length===4&&g.splits.every(v=>Number.isFinite(v)&&v>=0)
+      &&Array.isArray(g.trace)&&g.trace.length>=2&&g.trace.length<=281
+      &&g.trace.every((v,i)=>Number.isFinite(v)&&v>=0&&v<=length&&(!i||v>=g.trace[i-1])))return g;
+  }catch{}return null;
+};
+ghost=loadGhost();
+function stopSector(){++sectorRun;cancelAnimationFrame(sectorFrame);}
+function sectorButtons(label,driving=false){
+  $('s-launch').textContent=label;$('s-launch').disabled=driving;
+  $('s-shift').disabled=!driving;$('s-brake').disabled=!driving;
+  $('s-brake').dataset.on=String(driving&&driveState.braking);
+  $('s-brake').setAttribute('aria-pressed',$('s-brake').dataset.on);
+  $('s-brake').textContent=driving&&driveState.braking?'放開煞車 B':'煞車 B';
+}
+function setupSector(){
+  driveState=null;$('sector-splits').replaceChildren();
+  $('pb').textContent=ghost?sec(ghost.total):'—';
+  $('rules').textContent='熄燈後起跑，看到升檔提示就升檔。進橘色煞車區後降速，以不超過 100 km/h 通過第一彎入口。';
+  track.querySelector('#sky stop:last-child').setAttribute('stop-color',sectorCourse.color);
+  sectorButtons('進入起跑格');sectorHud();
+  show('idle','準備起跑',ghost?'青色幽靈車：你的最佳合法成績':'首次合法完賽後會建立幽靈車');
+}
+function sectorFail(note){
+  clear();stopSector();bulbs(0);track.classList.add('fault');
+  sectorButtons('重新起跑');show('jump','本次不計',note);
+}
+function newDrive(reaction){
+  return {reaction,t:0,x:0,v:0,gear:1,braking:false,didBrake:false,
+    cut:0,early:0,late:0,limitTime:0,at90:null,atZone:null,trace:[0],sample:1,lastNote:''};
+}
+function sectorAct(){
+  if(state==='drive')return;
+  if(state==='armed'){sectorFail('搶跑：等五盞燈全熄再起跑');return;}
+  if(state==='go'){
+    const reaction=Math.round(performance.now()-start);
+    if(reaction<config.minValid||reaction>=config.timeout){sectorFail(reaction<config.minValid?'預判起跑：低於 100 ms':'未起跑：超過 2.5 秒');return;}
+    clear();driveState=newDrive(reaction/1000);
+    show('drive','1 檔 · 加速','起跑反應 '+ms(reaction));
+    sectorButtons('行駛中',true);sectorHud();
+    const run=++sectorRun;let previous=performance.now(),carry=0;
+    const tick=t=>{
+      if(run!==sectorRun||mode!=='sprint')return;
+      carry+=Math.max(0,Math.min(.25,(t-previous)/1000));previous=t;
+      while(carry>=.01){carry-=.01;advanceDrive(driveState,.01);if(driveState.x>=length||driveState.t>=25){endSector();return;}}
+      sectorHud();sectorFrame=requestAnimationFrame(tick);
+    };
+    sectorFrame=requestAnimationFrame(tick);return;
+  }
+  setupSector();arm();sectorButtons('熄燈後起跑');
+}
+function shiftSector(){
+  if(state!=='drive')return;
+  const d=driveState;
+  if(d.gear===3||d.cut>0||d.braking)return;
+  if(d.v<.82*caps[d.gear]){d.early++;d.cut=.52;d.lastNote='過早升檔，轉速掉落';}
+  else{if(d.limitTime>.25){d.late++;d.lastNote='換檔太晚，碰到斷油';}else d.lastNote='換檔順暢';d.cut=.18;}
+  d.gear++;d.limitTime=0;$('status').textContent=d.lastNote;
+}
+function brakeSector(){
+  if(state!=='drive')return;
+  const d=driveState;d.braking=!d.braking;
+  sectorButtons('行駛中',true);
+}
+function advanceDrive(d,dt){
+  const cap=caps[d.gear], before=d.x, beforeV=d.v, t0=d.t;
+  const ratio=d.v/cap;
+  const a=d.braking?-8.8:d.cut>0?-.45:d.v>=cap-.01?0:
+    ([0,8.4,6.3,4.8][d.gear])*(ratio<.55&&d.gear>1?.58:1)*(1-.24*ratio);
+  d.cut=Math.max(0,d.cut-dt);
+  if(!d.braking&&ratio>=.998)d.limitTime+=dt;
+  if(d.braking&&d.x>=brakeLine&&d.v>0)d.didBrake=true;
+  d.v=Math.min(cap,Math.max(0,d.v+a*dt));d.x=Math.min(length,d.x+(beforeV+d.v)*.5*dt);d.t+=dt;
+  if(d.at90===null&&d.v>=25)d.at90=t0+dt*(25-beforeV)/(d.v-beforeV);
+  if(d.atZone===null&&d.x>=brakeLine)d.atZone=t0+dt*(brakeLine-before)/(d.x-before);
+  const since=d.t+d.reaction;
+  while(since+1e-7>=d.sample/10){
+    const frac=Math.max(0,Math.min(1,(d.sample/10-since+dt)/dt));
+    d.trace.push(Math.round((before+(d.x-before)*frac)*10)/10);d.sample++;
+  }
+}
+function sectorHud(){
+  const d=driveState,x=d?.x||0,v=d?.v||0;
+  $('speed').textContent=Math.round(v*3.6)+' km/h';
+  $('gear').textContent=(d?.gear||1)+' 檔';
+  $('distance').textContent='距彎 '+Math.ceil(length-x)+' m';
+  $('car-dot').style.left=(100*x/length)+'%';$('ghost-dot').hidden=!ghost;
+  if(ghost){
+    const elapsed=(d?d.t+d.reaction:0)*10, i=Math.min(ghost.trace.length-1,Math.floor(elapsed));
+    const here=ghost.trace[i]+((ghost.trace[i+1]??ghost.trace[i])-ghost.trace[i])*(elapsed%1);
+    $('ghost-dot').style.left=(100*here/length)+'%';
+  }
+  if(state==='drive'&&d){
+    $('cue').textContent=d.braking?'煞車中':x>=brakeLine?'煞車區 · 入口限 100':d.gear<3&&v>=caps[d.gear]*.84?'升檔 ↑':d.gear+' 檔 · 加速';
+    $('s-shift').disabled=d.gear===3||d.cut>0||d.braking;
+    $('s-shift').dataset.on=String(d.gear<3&&v>=caps[d.gear]*.84&&!d.braking);
+  }else{$('s-shift').dataset.on='false';}
+}
+function endSector(){
+  const d=driveState;stopSector();sectorHud();
+  if(d.x<length){sectorFail('未完成：賽段限時 25 秒');return;}
+  if(d.v*3.6>entryCap){sectorFail('入彎超速：'+Math.ceil(d.v*3.6)+' km/h');return;}
+  if(!d.didBrake||d.at90===null){sectorFail('本次須達到 90 km/h，並在煞車區內煞車');return;}
+  const splits=[d.reaction,d.at90,d.atZone-d.at90,d.t-d.atZone];
+  if(splits.some(v=>v<0)){sectorFail('須在煞車區前加速至 90 km/h');return;}
+  const previous=ghost,total=d.t+d.reaction;
+  const isBest=!ghost||total<ghost.total;
+  if(isBest){
+    d.trace.push(length);ghost={total,splits,trace:d.trace};
+    try{localStorage.setItem(sectorKey,JSON.stringify(ghost));}catch{}
+  }
+  $('pb').textContent=sec(ghost.total);
+  $('sector-splits').replaceChildren(...splits.map((v,i)=>{
+    const row=document.createElement('li'), title=document.createElement('span'), value=document.createElement('b');
+    title.textContent=splitNames[i];value.textContent=sec(v);
+    if(previous){
+      const delta=v-previous.splits[i];value.textContent+=' · '+(Math.abs(delta)<.005?'持平':(delta<0?'快 ':'慢 ')+sec(Math.abs(delta)));
+    }
+    row.append(title,value);return row;
+  }));
+  sectorButtons('再跑一次');show('done',sec(total),isBest?'新個人紀錄 · 幽靈車已更新':'完賽 · 與最佳成績的分段差距如下');
+}
+$('sprint').onclick=()=>{if(mode!=='sprint')reset('sprint');};
+$('s-launch').onclick=sectorAct;
+$('s-shift').onclick=shiftSector;
+$('s-brake').onclick=brakeSector;
+reset(new URLSearchParams(location.search).get('mode')==='sprint'?'sprint':mode);
 </script>
 </body>
 </html>
