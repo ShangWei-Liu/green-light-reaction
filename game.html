@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#131823">
+<title>綠燈快手</title>
+<style>
+:root{color-scheme:dark;font:18px/1.5 system-ui,sans-serif;background:#131823;color:#f4f6fa}
+*{box-sizing:border-box}
+body{margin:0;padding:24px;min-height:100vh;min-height:100svh;display:grid;place-items:center}
+main{width:min(100%,580px)}
+header{margin-bottom:22px}
+.kicker{color:#96ebba;font:700 .8rem/1.4 system-ui;letter-spacing:.18em}
+h1{font-size:clamp(2.1rem,8vw,3.5rem);line-height:1.1;margin:.25em 0}
+p{margin:.4em 0;color:#c3cbd8}
+#signal{width:100%;min-height:215px;min-height:clamp(215px,40svh,360px);padding:20px;display:grid;place-content:center;gap:8px;border:2px solid transparent;border-radius:24px;background:#26354e;color:#fff;cursor:pointer;text-align:center;font:inherit;touch-action:manipulation;user-select:none;-webkit-tap-highlight-color:transparent}
+#signal:focus-visible{outline:3px solid #e4ff9f;outline-offset:4px}
+#signal[data-state=waiting]{background:#832c3a}
+#signal[data-state=ready]{background:#a1ffbf;color:#092517}
+#signal[data-state=early]{background:#674317}
+#signal strong{font-size:clamp(1.7rem,7vw,2.7rem);line-height:1.2}
+#signal span{font-size:.9rem}
+footer{min-height:56px;margin-top:16px}
+#status{color:#e0eaf7}
+#stats{margin:14px 0;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#stats[hidden]{display:none}
+#stats div{background:#202b3d;border-radius:14px;padding:12px 15px}
+dt{font-size:.85rem;color:#c3cbd8}dd{margin:0;font-size:1.35rem;font-weight:750}
+</style>
+</head>
+<body>
+<main>
+<header><div class="kicker">反應挑戰</div><h1>綠燈快手</h1><p id="intro"></p></header>
+<button id="signal" type="button" aria-describedby="intro"><strong id="label"></strong><span id="hint"></span></button>
+<dl id="stats" hidden><div><dt>最快</dt><dd id="best"></dd></div><div><dt>平均</dt><dd id="mean"></dd></div></dl>
+<footer><p id="status" role="status" aria-atomic="true"></p></footer>
+</main>
+<script>
+'use strict';
+const config = {
+  rounds: 5, minDelay: 1100, maxDelay: 3600,
+  copy: {
+    idle: ['開始', '點一下開始第一回合'],
+    waiting: ['等一下…', '變綠之前先別點'],
+    ready: ['現在點！', ''],
+    early: ['太早了！', '點一下重試這次'],
+    between: ['下一次', '準備好就點'],
+    done: ['再玩一次', '重開一輪挑戰']
+  }
+};
+const byId = (id) => document.getElementById(id);
+const signal = byId('signal'), status = byId('status'), stats = byId('stats');
+byId('intro').textContent = '等畫面變綠就點！完成 ' + config.rounds + ' 次，看看你有多快。';
+let state, time, timer, frame, times = [], last = '';
+function show(next, note) {
+  state = next;
+  signal.dataset.state = next;
+  [byId('label').textContent, byId('hint').textContent] = config.copy[next];
+  status.textContent = note;
+}
+const count = () => '已完成 ' + times.length + '／' + config.rounds + ' 次';
+function reset() {
+  times = []; last = ''; stats.hidden = true;
+  show('idle', count());
+}
+function wait() {
+  show('waiting', count());
+  timer = setTimeout(() => {
+    frame = requestAnimationFrame(() => {
+      show('ready', '現在點！');
+      time = performance.now();
+    });
+  }, config.minDelay + Math.random() * (config.maxDelay - config.minDelay));
+}
+signal.addEventListener('click', () => {
+  if (state === 'done') { reset(); return; }
+  if (state === 'idle' || state === 'between' || state === 'early') { wait(); return; }
+  if (state === 'waiting') {
+    clearTimeout(timer);
+    cancelAnimationFrame(frame);
+    show('early', count() + '・搶按不計分');
+    return;
+  }
+  if (state !== 'ready') return;
+  const ms = Math.round(performance.now() - time);
+  times.push(ms);
+  last = count() + '・這次 ' + ms + ' 毫秒';
+  if (times.length < config.rounds) { show('between', last); return; }
+  const best = Math.min(...times);
+  const mean = Math.round(times.reduce((sum, n) => sum + n, 0) / times.length);
+  byId('best').textContent = best + ' 毫秒';
+  byId('mean').textContent = mean + ' 毫秒';
+  stats.hidden = false;
+  show('done', last + '；最快 ' + best + '，平均 ' + mean + ' 毫秒');
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && (state === 'waiting' || state === 'ready')) {
+    clearTimeout(timer);
+    cancelAnimationFrame(frame);
+    show(times.length ? 'between' : 'idle', count() + '・切換頁面，本次不計分');
+  }
+});
+reset();
+</script>
+</body>
+</html>
