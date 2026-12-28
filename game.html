@@ -44,12 +44,32 @@ p{margin:4px 0;color:var(--muted);font-size:.9rem}
 ol{list-style:none;padding:0;margin:9px 0 0}
 li{display:flex;justify-content:space-between;gap:5px;padding:5px 3px;border-bottom:1px solid #252836;font-size:.86rem}
 #foot{margin-top:15px;font-size:.72rem}
+#garage{margin-bottom:10px;padding:10px 12px;background:#161a26;border:1px solid #363a4d;border-radius:12px}
+#garage label{font-weight:800;font-size:.9rem}
+#career-head,#throttle-line{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#career-head{margin-bottom:8px}
+#career-head select{font:inherit;color:inherit;background:#24293a;border:1px solid #62687a;border-radius:7px;padding:6px;min-height:40px;max-width:100%}
+#throttle{width:100%;height:28px;accent-color:var(--accent);margin:0}
+#pedal{width:100%;min-height:48px;border:1px solid #e8b65d;border-radius:9px;background:#2b2317;color:#ffd781;font-weight:900;margin-top:5px}
+#pedal[data-engaged=true]{background:#ffca68;color:#211810}
+#career-data{display:flex;gap:10px;flex-wrap:wrap;margin-top:7px;font-size:.82rem;color:#e5e7ed}
+#career-tip{font-size:.8rem}
+#track[data-state=rolling] .road{animation:launch .9s ease-in both}
+#track[data-state=rolling] #cue{color:#ffda91}
 </style>
 </head>
 <body>
 <main>
 <header><div><small class="brand">GRID ZERO / START SIM</small><h1>熄燈起跑</h1></div><div class="pb"><small>本機最佳</small><b id="pb">—</b></div></header>
-<div class="tabs" role="group" aria-label="遊戲模式"><button type="button" id="practice" aria-pressed="true">自由練習</button><button type="button" id="gp" aria-pressed="false">五站挑戰</button></div>
+<div class="tabs" role="group" aria-label="遊戲模式"><button type="button" id="practice" aria-pressed="true">自由練習</button><button type="button" id="gp" aria-pressed="false">五站挑戰</button><button type="button" id="career" aria-pressed="false">車手生涯</button></div>
+<section id="garage" aria-label="起跑控制" hidden>
+<div id="career-head"><label for="courses">生涯賽道</label><select id="courses"></select></div>
+<p id="career-tip"></p>
+<div id="throttle-line"><label for="throttle">油門預設</label><output id="rpm" for="throttle"></output></div>
+<input id="throttle" type="range" min="0" max="100" value="58" step="1">
+<button type="button" id="pedal">踩下離合器，進入起跑格</button>
+<div id="career-data" aria-live="polite"></div>
+</section>
 <button type="button" id="track" aria-describedby="rules">
 <svg aria-hidden="true" viewBox="0 0 800 450" preserveAspectRatio="xMidYMid slice">
 <defs>
@@ -100,29 +120,43 @@ const config={
     {name:'霓虹終站', min:550,max:3400, color:'#a64c8d'}
   ]
 };
+const careerStages=[
+  {name:'日落試車場',surface:'乾地',color:'#c06b57',grip:1.00,target:5.55,min:650,max:1700},
+  {name:'港灣街道',surface:'低抓地街道',color:'#477b9a',grip:.84,target:5.58,min:800,max:2200},
+  {name:'雨夜碼頭',surface:'濕地',color:'#4b527e',grip:.66,target:5.63,min:850,max:2600},
+  {name:'霓虹終站',surface:'積水濕地',color:'#a64c8d',grip:.55,target:5.68,min:850,max:3200}
+];
+const careerKey='grid-zero-career-v1';
+let careerIndex=0, careerBest={}, launchFrame=0, launchRun=0;
 const $=id=>document.getElementById(id), track=$('track'), lamps=[...document.querySelectorAll('.lamp')];
 const storageKey='grid-zero-v2-bests';
 let best={};
 try{const saved=JSON.parse(localStorage.getItem(storageKey)||'{}'); for(const k of ['practice','gp']) if(Number.isFinite(saved?.[k])&&saved[k]>0)best[k]=saved[k];}catch{}
 let mode='practice', state='idle', records=[], timer=0, frame=0, token=0, start=0;
-const ms=n=>n+' ms', course=()=>config.stages[mode==='gp'?Math.min(records.length,4):0];
+try{
+  const saved=JSON.parse(localStorage.getItem(careerKey)||'{}');
+  careerStages.forEach((_,i)=>{if(Number.isFinite(saved?.[i])&&saved[i]>0)careerBest[i]=saved[i];});
+}catch{}
+const ms=n=>n+' ms', course=()=>mode==='career'?careerStages[careerIndex]:config.stages[mode==='gp'?Math.min(records.length,4):0];
 function clear(){++token;clearTimeout(timer);cancelAnimationFrame(frame);}
 function bulbs(n){lamps.forEach((l,i)=>l.classList.toggle('on',i<n));}
 function show(s,cue,note){
   state=s;track.dataset.state=s;$('cue').textContent=cue;track.setAttribute('aria-label',cue);
   $('status').textContent=note;$('stage').textContent=course().name;
-  $('meter').textContent=mode==='gp'?'站別 '+Math.min(records.length+1,5)+' / 5':'自由練習';
+  $('meter').textContent=mode==='career'?course().surface+' · '+(careerIndex+1)+' / '+careerStages.length:mode==='gp'?'站別 '+Math.min(records.length+1,5)+' / 5':'自由練習';
 }
 function updateBest(k,v){
   if(k&&(!best[k]||v<best[k])){best[k]=v;try{localStorage.setItem(storageKey,JSON.stringify(best));}catch{}}
   $('pb').textContent=best[mode]?(mode==='gp'?best[mode]+' 分':ms(best[mode])):'—';
 }
 function reset(next){
-  clear();mode=next;records=[];bulbs(0);track.classList.remove('fault');
-  $('report').hidden=true;
+  clear();++launchRun;cancelAnimationFrame(launchFrame);mode=next;records=[];bulbs(0);track.classList.remove('fault');
+  $('report').hidden=true;$('garage').hidden=mode!=='career';
+  $('career').setAttribute('aria-pressed',String(mode==='career'));
   $('practice').setAttribute('aria-pressed',String(mode==='practice'));
   $('gp').setAttribute('aria-pressed',String(mode==='gp'));
   $('rules').textContent= mode==='practice'?'五盞紅燈依序亮起，等全部熄滅才起跑。低於 100 ms 視為預判。':'每站一次；低於 100 ms 視為預判。違規或未起跑記 '+config.penalty+' 分，五站加總越低越好。';
+  if(mode==='career'){setupCareer();return;}
   updateBest();show('idle',mode==='gp'?'開始五站挑戰':'進入起跑格','準備好就點賽道畫面');
 }
 function arm(){
@@ -136,7 +170,7 @@ function arm(){
     timer=setTimeout(n<5?()=>step(n+1):()=>{frame=requestAnimationFrame(()=>{
       if(own!==token)return;
       bulbs(0);start=performance.now();show('go','起跑','紅燈已熄');
-      timer=setTimeout(()=>finish('miss'),config.timeout);
+      timer=setTimeout(()=>mode==='career'?careerFail('未放開離合器，請重試'):finish('miss'),config.timeout);
     });},n<5?config.interval:c.min+Math.random()*(c.max-c.min));
   };
   timer=setTimeout(()=>step(1),config.first);
@@ -166,6 +200,7 @@ function summarize(total){
   }));
 }
 function act(){
+  if(mode==='career'){careerAct();return;}
   if(state==='armed'){finish('jump');return;}
   if(state==='go'){const n=Math.round(performance.now()-start);finish(n<config.minValid?'jump':n>=config.timeout?'miss':'ok',n);return;}
   if(state==='done')reset(mode);
@@ -173,16 +208,107 @@ function act(){
 }
 track.addEventListener('click',act);
 document.addEventListener('keydown',e=>{
-  if(e.code!=='Space'||e.target.closest('.tabs'))return;
+  if(e.code!=='Space'||e.target.closest('.tabs,#garage'))return;
   e.preventDefault();if(!e.repeat)act();
 });
 document.addEventListener('visibilitychange',()=>{
+  if(document.hidden&&mode==='career'&&['armed','go','rolling'].includes(state)){careerFail('離開畫面，本次不計');return;}
   if(document.hidden&&(state==='armed'||state==='go')){
     clear();bulbs(0);show('result','重新就位','已離開畫面，本次不計');
   }
 });
 $('practice').onclick=()=>{if(mode!=='practice')reset('practice');};
 $('gp').onclick=()=>{if(mode!=='gp')reset('gp');};
+$('career').onclick=()=>{if(mode!=='career')reset('career');};
+const power=()=>Number($('throttle').value)/100;
+const sec=n=>n.toFixed(2)+' 秒';
+const passed=i=>Number.isFinite(careerBest[i])&&careerBest[i]<=careerStages[i].target;
+const unlocked=i=>i===0||careerStages.slice(0,i).every((_,j)=>passed(j));
+function careerOptions(){
+  $('courses').replaceChildren(...careerStages.map((c,i)=>{
+    const o=document.createElement('option');o.value=i;o.disabled=!unlocked(i);
+    o.textContent=(i+1)+'. '+c.name+(o.disabled?'（未解鎖）':passed(i)?' ✓':'');return o;
+  }));
+  $('courses').value=careerIndex;
+  $('pb').textContent=careerBest[careerIndex]?sec(careerBest[careerIndex]):'—';
+}
+function pedal(label,engaged=false,disabled=false){
+  $('pedal').textContent=label;$('pedal').dataset.engaged=String(engaged);$('pedal').disabled=disabled;
+}
+function setRpm(){
+  $('rpm').textContent=Math.round(3200+power()*7800).toLocaleString('en-US')+' RPM · '+$('throttle').value+'%';
+}
+function setupCareer(){
+  careerOptions();setRpm();
+  $('career-tip').textContent=course().surface+'｜達標 '+sec(course().target)+'｜'+(course().grip<.6?'可從 33–40% 油門試起。':course().grip<.75?'可從 39–46% 油門試起。':'可從 55–65% 油門試起。');
+  $('rules').textContent='設定油門 → 踩下離合器 → 五盞紅燈全熄後放開。成績從熄燈算到 100 km/h，包含反應時間。';
+  $('career-data').textContent='太早放開判搶跑；扭力超過抓地力會打滑。';
+  pedal('踩下離合器，進入起跑格');show('idle','調整油門','準備起跑');
+  track.querySelector('#sky stop:last-child').setAttribute('stop-color',course().color);
+}
+function careerFail(note){
+  clear();++launchRun;cancelAnimationFrame(launchFrame);bulbs(0);track.classList.add('fault');
+  pedal('重新就位');$('career-data').textContent='本次不計成績。';show('jump','重新就位',note);
+}
+// 簡化的縱向加速模型；油門過低缺扭力，過高則讓輪胎滑移。
+function simulate(c,p){
+  const traction=0.88+4.65*c.grip;
+  const demand=1.0+7.0*p;
+  const spin=Math.max(0,demand-traction);
+  const launchAccel=Math.max(0.7,Math.min(traction,demand)-spin*0.9);
+  let velocity=0,time=0;
+  const dt=.01, top=100/3.6;
+  while(velocity<top&&time<15){
+    const opening=Math.max(0,1-time/1.6);
+    const accel=launchAccel*opening+(6.75-0.075*velocity)*(1-opening);
+    velocity+=accel*dt;time+=dt;
+  }
+  return {time,spin,stall:p<.16};
+}
+function drive(){
+  const reaction=Math.round(performance.now()-start);
+  if(reaction<config.minValid){careerFail('預判起跑：反應低於 100 ms');return;}
+  if(reaction>=config.timeout){careerFail('放開離合器太晚');return;}
+  clear();
+  const r=simulate(course(),power());
+  if(r.stall){careerFail('熄火：油門太低');return;}
+  const total=Math.round((reaction/1000+r.time)*100)/100;
+  const wheel=r.spin>1.1?'嚴重打滑':r.spin>.35?'輕微打滑':'抓地穩定';
+  show('rolling','加速回放','起跑：'+ms(reaction)+' · '+wheel);
+  pedal('加速中…',false,true);
+  const begun=performance.now(), run=++launchRun;
+  const animate=t=>{
+    if(run!==launchRun||mode!=='career')return;
+    const f=Math.max(0,Math.min(1,(t-begun)/1400));
+    $('cue').textContent=Math.round(100*f)+' km/h';
+    if(f<1){launchFrame=requestAnimationFrame(animate);return;}
+    if(!careerBest[careerIndex]||total<careerBest[careerIndex]){
+      careerBest[careerIndex]=total;
+      try{localStorage.setItem(careerKey,JSON.stringify(careerBest));}catch{}
+    }
+    careerOptions();
+    const win=total<=course().target;
+    const next=win&&careerIndex<careerStages.length-1;
+    $('career-data').textContent='反應 '+ms(reaction)+' ／ 車輛加速 '+sec(r.time)+' ／ '+wheel;
+    pedal(next?'前往下一站':'再試一次');
+    show('done',sec(total),win?(next?'達標！下一站已解鎖':'達標！生涯四站完賽'):'未達標，試著調整油門');
+  };
+  launchFrame=requestAnimationFrame(animate);
+}
+function careerAct(){
+  if(state==='rolling')return;
+  if(state==='armed'){careerFail('搶跑：燈還沒全熄');return;}
+  if(state==='go'){drive();return;}
+  if(state==='done'&&passed(careerIndex)&&careerIndex<careerStages.length-1&&$('pedal').textContent==='前往下一站'){
+    careerIndex++;reset('career');return;
+  }
+  arm();pedal('放開離合器',true);$('career-data').textContent='等五盞紅燈全部熄滅。';
+}
+$('throttle').oninput=setRpm;
+$('pedal').onclick=careerAct;
+$('courses').onchange=()=>{
+  const i=Number($('courses').value);if(careerStages[i]&&unlocked(i)){careerIndex=i;reset('career');}
+};
 reset(mode);
 </script>
 </body>
